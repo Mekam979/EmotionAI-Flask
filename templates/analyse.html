@@ -1,0 +1,303 @@
+{% extends 'base.html' %}
+
+{% block title %}EmotionAI · Analyse{% endblock %}
+
+{% block extra_styles %}
+<style>
+  .dashboard-container {
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .stat-card {
+    padding: 24px;
+    border-radius: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .stat-label {
+    text-transform: uppercase;
+    font-size: 0.78rem;
+    letter-spacing: 0.15em;
+    color: var(--muted-color);
+  }
+
+  .stat-value {
+    font-size: 2.4rem;
+    font-weight: 600;
+  }
+
+  .stat-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(111, 66, 193, 0.12);
+    color: var(--primary-color);
+  }
+
+  .panel {
+    padding: 24px;
+  }
+
+  .chart-wrapper {
+    min-height: 320px;
+  }
+
+  .timeline-item {
+    padding: 16px 0;
+    border-bottom: 1px solid var(--border-color);
+  }
+  .timeline-item:last-child {
+    border-bottom: none;
+  }
+
+  .timeline-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: rgba(111, 66, 193, 0.12);
+    color: var(--primary-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+  <div class="container dashboard-container">
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-5">
+      <div>
+        <p class="text-muted mb-1 text-uppercase small">Tableau de bord</p>
+        <h1 class="fw-semibold mb-2">Analyse des émotions</h1>
+        <p class="text-muted mb-0">Visualisez la distribution globale et l’activité récente du modèle.</p>
+      </div>
+      <div class="text-lg-end">
+        <p class="text-muted mb-1">Analyses suivies</p>
+        <h4 class="mb-0">{{ total_predictions }}</h4>
+      </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+      <div class="col-md-4">
+        <div class="card stat-card">
+          <span class="stat-label">Total analyses</span>
+          <span class="stat-value">{{ total_predictions }}</span>
+          <span class="text-muted small">Prédictions cumulées</span>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card stat-card">
+          <span class="stat-label">Émotions uniques</span>
+          <span class="stat-value">{{ unique_emotions }}</span>
+          <span class="text-muted small">Classes détectées</span>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card stat-card">
+          <span class="stat-label">Jours actifs</span>
+          <span class="stat-value">{{ active_days }}</span>
+          <span class="text-muted small">Sur les 7 derniers jours</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-lg-6">
+        <div class="card panel h-100">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+              <h5 class="mb-1">Répartition des émotions</h5>
+              <p class="text-muted small mb-0">Répartition globale des classes</p>
+            </div>
+            <div class="stat-icon">
+              <i class="fa-solid fa-chart-pie"></i>
+            </div>
+          </div>
+          <div class="chart-wrapper d-flex justify-content-center align-items-center">
+            <canvas id="emotionDistribution" class="w-100 h-100"></canvas>
+            <p id="emptyPie" class="text-muted mb-0 d-none">Aucune donnée disponible.</p>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="card panel h-100">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+              <h5 class="mb-1">7 derniers jours</h5>
+              <p class="text-muted small mb-0">Volume de détections quotidiennes</p>
+            </div>
+            <div class="stat-icon">
+              <i class="fa-solid fa-chart-column"></i>
+            </div>
+          </div>
+          <div class="chart-wrapper d-flex justify-content-center align-items-center">
+            <canvas id="weeklyEmotions" class="w-100 h-100"></canvas>
+            <p id="emptyWeekly" class="text-muted mb-0 d-none">Aucune donnée disponible.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card panel mt-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h5 class="mb-1">Dernières prédictions</h5>
+          <p class="text-muted small mb-0">Historique des 5 derniers événements</p>
+        </div>
+        <div class="stat-icon">
+          <i class="fa-solid fa-clock-rotate-left"></i>
+        </div>
+      </div>
+      {% if last_predictions %}
+        {% for item in last_predictions %}
+          <div class="timeline-item d-flex align-items-center gap-3">
+            <div class="timeline-icon">
+              <i class="fa-regular fa-face-smile"></i>
+            </div>
+            <div class="flex-grow-1">
+              <div class="fw-semibold">{{ item.emotion }}</div>
+              <div class="text-muted small">{{ item.date }}</div>
+            </div>
+            <span class="badge text-bg-light text-uppercase">{{ item.emotion }}</span>
+          </div>
+        {% endfor %}
+      {% else %}
+        <p class="text-muted mb-0">Aucune prédiction disponible.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}
+
+{% block extra_scripts %}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const emotionCounts = {{ emotion_counts_json | safe if emotion_counts_json else '{}' }};
+      const weeklyEmotions = {{ weekly_emotions_json | safe if weekly_emotions_json else '{}' }};
+      const availableEmotions = {{ available_emotions_json | safe if available_emotions_json else '[]' }};
+
+      const palette = [
+        '#6f42c1', '#8f5bdc', '#00bcd4', '#ff8a65', '#4caf50', '#9575cd', '#26c6da'
+      ];
+
+      const charts = {};
+
+      const getThemeColors = () => {
+        const styles = getComputedStyle(document.body);
+        return {
+          text: styles.getPropertyValue('--text-color').trim() || '#212529',
+          muted: styles.getPropertyValue('--muted-color').trim() || '#6c757d',
+          grid: styles.getPropertyValue('--border-color').trim() || 'rgba(0,0,0,0.08)'
+        };
+      };
+
+      const toggleEmptyState = (hasData, canvasId, emptyId) => {
+        const canvas = document.getElementById(canvasId);
+        const empty = document.getElementById(emptyId);
+        if (!canvas || !empty) return;
+        canvas.classList.toggle('d-none', !hasData);
+        empty.classList.toggle('d-none', hasData);
+      };
+
+      const initPieChart = () => {
+        const labels = Object.keys(emotionCounts || {});
+        const values = labels.map(label => emotionCounts[label]);
+        const hasData = labels.length > 0 && values.some(v => v > 0);
+        toggleEmptyState(hasData, 'emotionDistribution', 'emptyPie');
+        if (!hasData) return;
+
+        const ctx = document.getElementById('emotionDistribution');
+        if (!ctx) return;
+        const colors = getThemeColors();
+        charts.pie = new Chart(ctx, {
+          type: 'doughnut',
+          data: {
+            labels,
+            datasets: [{
+              data: values,
+              backgroundColor: labels.map((_, idx) => palette[idx % palette.length]),
+              borderWidth: 0,
+              hoverOffset: 8
+            }]
+          },
+          options: {
+            cutout: '65%',
+            plugins: {
+              legend: {
+                position: 'bottom',
+                labels: { usePointStyle: true, color: colors.text }
+              }
+            }
+          }
+        });
+      };
+
+      const initWeeklyChart = () => {
+        const labels = Object.keys(weeklyEmotions || {});
+        const datasets = availableEmotions.map((emotion, idx) => ({
+          label: emotion,
+          data: labels.map(label => (weeklyEmotions[label]?.[emotion]) || 0),
+          backgroundColor: palette[idx % palette.length],
+          borderRadius: 6,
+          stack: 'emotions'
+        }));
+        const hasData = labels.length > 0 && datasets.some(ds => ds.data.some(v => v > 0));
+        toggleEmptyState(hasData, 'weeklyEmotions', 'emptyWeekly');
+        if (!hasData) return;
+
+        const ctx = document.getElementById('weeklyEmotions');
+        if (!ctx) return;
+        const colors = getThemeColors();
+        charts.week = new Chart(ctx, {
+          type: 'bar',
+          data: { labels, datasets },
+          options: {
+            responsive: true,
+            interaction: { mode: 'index', intersect: false },
+            scales: {
+              x: {
+                stacked: true,
+                ticks: { color: colors.text }
+              },
+              y: {
+                stacked: true,
+                beginAtZero: true,
+                ticks: { color: colors.text },
+                grid: { color: colors.grid }
+              }
+            },
+            plugins: {
+              legend: { position: 'bottom', labels: { color: colors.text } }
+            }
+          }
+        });
+      };
+
+      const refreshChartColors = () => {
+        const colors = getThemeColors();
+        if (charts.pie) {
+          charts.pie.options.plugins.legend.labels.color = colors.text;
+          charts.pie.update('none');
+        }
+        if (charts.week) {
+          charts.week.options.plugins.legend.labels.color = colors.text;
+          charts.week.options.scales.x.ticks.color = colors.text;
+          charts.week.options.scales.y.ticks.color = colors.text;
+          charts.week.options.scales.y.grid.color = colors.grid;
+          charts.week.update('none');
+        }
+      };
+
+      initPieChart();
+      initWeeklyChart();
+      document.addEventListener('themechange', refreshChartColors);
+    });
+  </script>
+{% endblock %}
+

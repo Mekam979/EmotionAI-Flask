@@ -1,0 +1,364 @@
+{% extends 'base.html' %}
+
+{% block title %}EmotionAI · Performance{% endblock %}
+
+{% block extra_styles %}
+<style>
+  .performance-container {
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .metric-card {
+    padding: 24px;
+    border-radius: 20px;
+  }
+
+  .metric-label {
+    text-transform: uppercase;
+    font-size: 0.78rem;
+    letter-spacing: 0.18em;
+    color: var(--muted-color);
+  }
+
+  .metric-value {
+    font-size: 2.5rem;
+    font-weight: 600;
+  }
+
+  .progress {
+    height: 12px;
+    border-radius: 999px;
+    background-color: rgba(15, 23, 42, 0.08);
+  }
+
+  body.dark-mode .progress {
+    background-color: rgba(255, 255, 255, 0.15);
+  }
+
+  .panel {
+    padding: 24px;
+    border-radius: 20px;
+  }
+
+  .chart-wrapper {
+    min-height: 320px;
+    position: relative;
+  }
+
+  #emptyHistory,
+  #emptyConfusion {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+  <div class="container performance-container">
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-5">
+      <div>
+        <p class="text-muted mb-1 text-uppercase small">Monitoring modèle</p>
+        <h1 class="fw-semibold mb-2">Performance IA</h1>
+        <p class="text-muted mb-0">Analyse des métriques d’entraînement et de validation.</p>
+      </div>
+      <span class="badge rounded-pill text-bg-light text-primary">0 → {{ history_epochs_len }} epochs</span>
+    </div>
+
+    <div class="row g-4 mb-4">
+      <div class="col-lg-6">
+        <div class="card metric-card h-100">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div>
+              <span class="metric-label">Accuracy globale</span>
+              <div class="metric-value">{{ (model_accuracy * 100)|round(1) }}%</div>
+            </div>
+            <i class="fa-solid fa-gauge-simple-high fa-2x text-primary"></i>
+          </div>
+          <div class="progress mb-2">
+            <div class="progress-bar bg-primary" role="progressbar" style="width: {{ (model_accuracy * 100)|round(1) }}%;"></div>
+          </div>
+          <p class="text-muted small mb-0">Pourcentage moyen de prédictions correctes.</p>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="card metric-card h-100">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div>
+              <span class="metric-label">Loss globale</span>
+              <div class="metric-value">{{ model_loss }}</div>
+            </div>
+            <i class="fa-solid fa-wave-square fa-2x text-primary"></i>
+          </div>
+          <div class="progress mb-2">
+            <div class="progress-bar" role="progressbar"
+                 style="width: {{ loss_bar_value }}%; background: linear-gradient(120deg, #7dd3fc, #38bdf8);"></div>
+          </div>
+          <p class="text-muted small mb-0">Erreur moyenne observée durant l’entraînement.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card panel mb-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h4 class="mb-1">Accuracy vs Loss</h4>
+          <p class="text-muted small mb-0">Historique par epoch</p>
+        </div>
+        <div class="text-muted small">Mise à jour continue</div>
+      </div>
+      <div class="chart-wrapper">
+        <canvas id="trainingHistory" class="w-100 h-100"></canvas>
+        <p id="emptyHistory" class="text-muted mb-0 d-none">Aucune donnée disponible.</p>
+      </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+      <div class="col-lg-6">
+        <div class="card panel h-100">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+              <h5 class="mb-1">Matrice de confusion</h5>
+              <p class="text-muted small mb-0">Comparaison vérité terrain vs prédiction</p>
+            </div>
+            <i class="fa-solid fa-table-cells-large text-primary"></i>
+          </div>
+          <div class="chart-wrapper">
+            <canvas id="confusionMatrix" class="w-100 h-100"></canvas>
+            <p id="emptyConfusion" class="text-muted mb-0 d-none">Aucune donnée disponible.</p>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="card panel h-100">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+              <h5 class="mb-1">Erreurs récentes</h5>
+              <p class="text-muted small mb-0">Exemples de classifications incorrectes</p>
+            </div>
+            <i class="fa-solid fa-triangle-exclamation text-warning"></i>
+          </div>
+          <div class="table-responsive">
+            <table class="table align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Vérité</th>
+                  <th>Prédiction</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% if errors_list %}
+                  {% for err in errors_list %}
+                    <tr>
+                      <td><span class="badge text-bg-light text-primary">{{ err.true }}</span></td>
+                      <td><span class="badge text-bg-light text-danger">{{ err.predicted }}</span></td>
+                    </tr>
+                  {% endfor %}
+                {% else %}
+                  <tr>
+                    <td colspan="2" class="text-center text-muted">Aucune erreur enregistrée.</td>
+                  </tr>
+                {% endif %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block extra_scripts %}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-chart-matrix@1.3.1/dist/chartjs-chart-matrix.min.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const historyEpochs = {{ history_epochs_json | safe if history_epochs_json else '[]' }};
+      const historyAcc = {{ history_acc_json | safe if history_acc_json else '[]' }};
+      const historyLoss = {{ history_loss_json | safe if history_loss_json else '[]' }};
+      const confusionLabels = {{ confusion_labels_json | safe if confusion_labels_json else '[]' }};
+      const confusionMatrix = {{ confusion_matrix_json | safe if confusion_matrix_json else '[]' }};
+
+      const charts = {};
+
+      const getThemeColors = () => {
+        const styles = getComputedStyle(document.body);
+        return {
+          text: styles.getPropertyValue('--text-color').trim() || '#212529',
+          muted: styles.getPropertyValue('--muted-color').trim() || '#6c757d',
+          grid: styles.getPropertyValue('--border-color').trim() || 'rgba(0,0,0,0.08)',
+          primary: styles.getPropertyValue('--primary-color').trim() || '#6f42c1'
+        };
+      };
+
+      const toggleEmptyState = (hasData, canvasId, emptyId) => {
+        const canvas = document.getElementById(canvasId);
+        const empty = document.getElementById(emptyId);
+        if (!canvas || !empty) return;
+        canvas.classList.toggle('d-none', !hasData);
+        empty.classList.toggle('d-none', hasData);
+      };
+
+      const initHistoryChart = () => {
+        const hasData = historyEpochs.length > 0 && (historyAcc.length > 0 || historyLoss.length > 0);
+        toggleEmptyState(hasData, 'trainingHistory', 'emptyHistory');
+        if (!hasData) return;
+
+        const ctx = document.getElementById('trainingHistory');
+        if (!ctx) return;
+        const colors = getThemeColors();
+        charts.history = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: historyEpochs,
+            datasets: [
+              {
+                label: 'Accuracy',
+                data: historyAcc,
+                borderColor: colors.primary,
+                backgroundColor: `${colors.primary}22`,
+                tension: 0.4,
+                fill: true,
+                yAxisID: 'y'
+              },
+              {
+                label: 'Loss',
+                data: historyLoss,
+                borderColor: '#7dd3fc',
+                backgroundColor: 'rgba(125, 211, 252, 0.3)',
+                tension: 0.4,
+                fill: true,
+                yAxisID: 'y1'
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { position: 'bottom', labels: { color: colors.text } }
+            },
+            scales: {
+              x: {
+                ticks: { color: colors.text },
+                grid: { color: colors.grid }
+              },
+              y: {
+                type: 'linear',
+                position: 'left',
+                min: 0,
+                max: 1,
+                ticks: { color: colors.text },
+                grid: { color: colors.grid }
+              },
+              y1: {
+                type: 'linear',
+                position: 'right',
+                min: 0,
+                max: Math.max(...historyLoss, 1),
+                grid: { drawOnChartArea: false },
+                ticks: { color: colors.text }
+              }
+            }
+          }
+        });
+      };
+
+      const initConfusionChart = () => {
+        const hasData = confusionLabels.length > 0 && confusionMatrix.length > 0;
+        toggleEmptyState(hasData, 'confusionMatrix', 'emptyConfusion');
+        if (!hasData) return;
+
+        const ctx = document.getElementById('confusionMatrix');
+        if (!ctx) return;
+
+        const matrixData = [];
+        let maxValue = 0;
+        confusionMatrix.forEach((row, y) => {
+          row.forEach((value, x) => {
+            maxValue = Math.max(maxValue, value);
+            matrixData.push({ x, y, v: value });
+          });
+        });
+
+        const colors = getThemeColors();
+        charts.confusion = new Chart(ctx, {
+          type: 'matrix',
+          data: {
+            datasets: [{
+              label: 'Confusion Matrix',
+              data: matrixData,
+              backgroundColor(ctx) {
+                const value = ctx.dataset.data[ctx.dataIndex].v;
+                const alpha = maxValue ? value / maxValue : 0;
+                return `rgba(111, 66, 193, ${0.15 + alpha * 0.7})`;
+              },
+              borderWidth: 1,
+              borderColor: colors.grid,
+              width: ({ chart }) => (chart.chartArea.width / confusionLabels.length) - 4,
+              height: ({ chart }) => (chart.chartArea.height / confusionLabels.length) - 4
+            }]
+          },
+          options: {
+            maintainAspectRatio: false,
+            scales: {
+              x: {
+                type: 'category',
+                labels: confusionLabels,
+                position: 'top',
+                ticks: { color: colors.text },
+                grid: { display: false }
+              },
+              y: {
+                type: 'category',
+                labels: confusionLabels,
+                reverse: true,
+                ticks: { color: colors.text },
+                grid: { display: false }
+              }
+            },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  title: () => '',
+                  label(ctx) {
+                    const { x, y, v } = ctx.raw;
+                    return `${confusionLabels[y]} → ${confusionLabels[x]} : ${v}`;
+                  }
+                }
+              }
+            }
+          }
+        });
+      };
+
+      const refreshChartColors = () => {
+        const colors = getThemeColors();
+        if (charts.history) {
+          charts.history.options.plugins.legend.labels.color = colors.text;
+          charts.history.options.scales.x.ticks.color = colors.text;
+          charts.history.options.scales.x.grid.color = colors.grid;
+          charts.history.options.scales.y.ticks.color = colors.text;
+          charts.history.options.scales.y.grid.color = colors.grid;
+          charts.history.options.scales.y1.ticks.color = colors.text;
+          charts.history.update('none');
+        }
+        if (charts.confusion) {
+          charts.confusion.options.scales.x.ticks.color = colors.text;
+          charts.confusion.options.scales.y.ticks.color = colors.text;
+          charts.confusion.data.datasets[0].borderColor = colors.grid;
+          charts.confusion.update('none');
+        }
+      };
+
+      initHistoryChart();
+      initConfusionChart();
+      document.addEventListener('themechange', refreshChartColors);
+    });
+  </script>
+{% endblock %}
+

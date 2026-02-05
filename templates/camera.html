@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Caméra en direct - EmotionAI</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600&display=swap" rel="stylesheet">
+
+  <style>
+    /* ------------------ Palette principale ------------------ */
+    :root {
+      --bg-color: #f8f9fa;
+      --card-color: #ffffff;
+      --text-color: #212529;
+      --secondary-text: #6c757d;
+      --primary-color: #6f42c1;
+      --danger-color: #dc3545;
+    }
+
+    body.dark-mode {
+      --bg-color: #121212;
+      --card-color: #1e1e1e;
+      --text-color: #ffffff;
+      --secondary-text: #b0b0b0;
+      --primary-color: #8b5cf6;
+      --danger-color: #ff4d4d;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      font-family: 'Inter', sans-serif;
+      transition: background-color 0.4s ease, color 0.4s ease;
+    }
+
+    h2, h4 {
+      font-family: 'Poppins', sans-serif;
+      color: var(--text-color);
+    }
+
+    p, small, .text-muted {
+      color: var(--secondary-text) !important;
+    }
+
+    header {
+      background-color: var(--card-color);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 15px 40px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    header h1 {
+      font-family: 'Poppins', sans-serif;
+      font-size: 1.5rem;
+      font-weight: 600;
+      color: var(--primary-color);
+      margin: 0;
+    }
+
+    .theme-toggle {
+      background: none;
+      border: none;
+      color: var(--text-color);
+      font-size: 1.4rem;
+      cursor: pointer;
+    }
+
+    .container {
+      max-width: 850px;
+      margin-top: 60px;
+    }
+
+    .card {
+      background-color: var(--card-color);
+      border-radius: 15px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+      padding: 30px;
+    }
+
+    .btn-custom {
+      border-radius: 10px;
+      font-weight: 500;
+      transition: all 0.3s ease;
+    }
+
+    .btn-outline-primary {
+      border: 1.5px solid var(--primary-color);
+      color: var(--primary-color);
+    }
+
+    .btn-outline-primary:hover {
+      background-color: var(--primary-color);
+      color: white;
+    }
+
+    img, video {
+      border-radius: 12px;
+      max-width: 100%;
+      background: #000;
+      border: 1px solid var(--secondary-text);
+    }
+
+    #result-box {
+      margin-top: 12px;
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+
+    /* ================= Added: overlay like original ================= */
+    .video-wrap{
+      position: relative;
+      display: inline-block;
+      width: 100%;
+      max-width: 640px;
+    }
+    #user-video{
+      width: 100%;
+      max-width: 640px;
+      border-radius: 12px;
+      border: 1px solid var(--secondary-text);
+      background:#000;
+    }
+    #overlay{
+      position:absolute;
+      left:0; top:0;
+      width:100%;
+      height:100%;
+      pointer-events:none;
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>EmotionAI</h1>
+    <button id="theme-toggle-btn" class="theme-toggle">🌙</button>
+  </header>
+
+  <div class="container text-center">
+    <div class="card p-4">
+      <h2 class="mb-3">Caméra en direct</h2>
+      <p class="text-muted mb-4">
+        Activez votre webcam pour détecter les émotions en temps réel.
+      </p>
+
+      <!-- ================= User Camera (Browser) ================= -->
+      <div class="video-wrap">
+        <video id="user-video" autoplay playsinline></video>
+        <canvas id="overlay"></canvas>
+      </div>
+
+      <!-- canvas hidden used to send frames to server -->
+      <canvas id="user-canvas" width="640" height="480" style="display:none;"></canvas>
+
+      <div class="d-flex justify-content-center gap-2 mt-3 flex-wrap">
+        <button id="startBtn" class="btn btn-outline-primary btn-custom">🎥 Start Camera</button>
+        <button id="stopBtn" class="btn btn-outline-primary btn-custom" disabled>⛔ Stop</button>
+      </div>
+
+      <div id="result-box" style="display:none;">Result: ...</div>
+      <small id="status-box" class="text-muted"></small>
+
+      <hr>
+
+      <!-- ====== Old OpenCV stream (DISABLED by default to avoid camera conflict) ====== -->
+      <!-- Keep element but don't call /video_feed automatically -->
+      <img id="serverStream"
+           data-src="{{ url_for('video_feed') }}"
+           src=""
+           class="img-fluid mt-3"
+           alt="Flux vidéo serveur"
+           style="display:none;">
+
+      <div class="mt-3">
+        <button id="showServerBtn" class="btn btn-outline-primary btn-custom" type="button">
+          📺 Afficher flux serveur (Local)
+        </button>
+      </div>
+
+      <div class="mt-4">
+        <a href="{{ url_for('index') }}" class="btn btn-outline-primary btn-custom">
+          ⬅ Retour à l'accueil
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= Theme Toggle ================= -->
+  <script>
+    const themeToggle = document.getElementById('theme-toggle-btn');
+    const body = document.body;
+
+    if (localStorage.getItem('theme') === 'dark') {
+      body.classList.add('dark-mode');
+      themeToggle.textContent = '☀️';
+    }
+
+    themeToggle.addEventListener('click', () => {
+      body.classList.toggle('dark-mode');
+      if (body.classList.contains('dark-mode')) {
+        themeToggle.textContent = '☀️';
+        localStorage.setItem('theme', 'dark');
+      } else {
+        themeToggle.textContent = '🌙';
+        localStorage.setItem('theme', 'light');
+      }
+    });
+  </script>
+
+  <!-- ================= Camera + Predict (with overlay) ================= -->
+  <script>
+    const video = document.getElementById("user-video");
+    const canvas = document.getElementById("user-canvas");
+    const ctx = canvas.getContext("2d");
+
+    const overlay = document.getElementById("overlay");
+    const octx = overlay.getContext("2d");
+
+    const startBtn = document.getElementById("startBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const resultBox = document.getElementById("result-box");
+    const statusBox = document.getElementById("status-box");
+
+    const serverImg = document.getElementById("serverStream");
+    const showServerBtn = document.getElementById("showServerBtn");
+
+    let stream = null;
+    let timer = null;
+    let busy = false;
+
+    // resize overlay when video metadata is ready
+    video.addEventListener("loadedmetadata", () => {
+      overlay.width = video.videoWidth;
+      overlay.height = video.videoHeight;
+    });
+
+    async function startCamera() {
+      try {
+        // Stop server stream to avoid camera conflicts
+        if (serverImg) {
+          serverImg.src = "";
+          serverImg.style.display = "none";
+        }
+
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        video.srcObject = stream;
+
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
+        statusBox.textContent = "Camera active...";
+
+        timer = setInterval(sendFrame, 600);
+      } catch (e) {
+        statusBox.textContent = "Camera error: " + e.message;
+      }
+    }
+
+    async function sendFrame() {
+      if (!stream || busy) return;
+      busy = true;
+
+      // draw current frame into hidden canvas
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      const blob = await new Promise(r => canvas.toBlob(r, "image/jpeg", 0.85));
+      const formData = new FormData();
+      formData.append("frame", blob, "frame.jpg");
+
+      try {
+        const res = await fetch("/predict_frame", {
+          method: "POST",
+          body: formData,
+          credentials: "same-origin"
+        });
+
+        const data = await res.json();
+
+        // Optional text (hidden)
+        resultBox.textContent = `Result: ${data.label} (${data.probability}%)`;
+
+        // clear overlay
+        octx.clearRect(0, 0, overlay.width, overlay.height);
+
+        // draw box + label like original (green)
+        if (data.box && data.img_w && data.img_h) {
+          const [x, y, w, h] = data.box;
+
+          const sx = overlay.width / data.img_w;
+          const sy = overlay.height / data.img_h;
+
+          const rx = x * sx;
+          const ry = y * sy;
+          const rw = w * sx;
+          const rh = h * sy;
+
+          const labelText = `${data.label}: ${data.probability}%`;
+
+          // face rectangle
+          octx.lineWidth = 4;
+          octx.strokeStyle = "#00ff00";
+          octx.strokeRect(rx, ry, rw, rh);
+
+          // label background
+          octx.font = "bold 22px Arial";
+          const padding = 10;
+          const textW = octx.measureText(labelText).width;
+          const boxH = 30 + padding;
+
+          const lx = rx;
+          const ly = Math.max(0, ry - boxH - 6);
+
+          octx.fillStyle = "#00ff00";
+          octx.fillRect(lx, ly, textW + padding * 2, boxH);
+
+          // label text
+          octx.fillStyle = "#ffffff";
+          octx.fillText(labelText, lx + padding, ly + boxH - 10);
+        }
+
+      } catch (e) {
+        statusBox.textContent = "Prediction error";
+      }
+
+      busy = false;
+    }
+
+    function stopCamera() {
+      if (timer) clearInterval(timer);
+      timer = null;
+
+      if (stream) stream.getTracks().forEach(t => t.stop());
+      stream = null;
+
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+
+      // clear overlay
+      octx.clearRect(0, 0, overlay.width, overlay.height);
+
+      statusBox.textContent = "Stopped";
+    }
+
+    startBtn.onclick = startCamera;
+    stopBtn.onclick = stopCamera;
+
+    // show server stream only when user clicks (local only)
+    if (showServerBtn) {
+      showServerBtn.addEventListener("click", () => {
+        const url = serverImg.getAttribute("data-src");
+        serverImg.src = url;
+        serverImg.style.display = "block";
+      });
+    }
+  </script>
+</body>
+</html>

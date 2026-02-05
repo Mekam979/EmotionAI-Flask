@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Analyse Vidéo - EmotionAI</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600&display=swap" rel="stylesheet">
+  <style>
+    /* ------------------ Palette principale ------------------ */
+    :root {
+      --bg-color: #f8f9fa;
+      --card-color: #ffffff;
+      --text-color: #212529;
+      --secondary-text: #6c757d;
+      --primary-color: #6f42c1;
+      --danger-color: #dc3545;
+    }
+
+    body.dark-mode {
+      --bg-color: #121212;
+      --card-color: #1e1e1e;
+      --text-color: #ffffff;
+      --secondary-text: #b0b0b0;
+      --primary-color: #8b5cf6;
+      --danger-color: #ff4d4d;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      font-family: 'Inter', sans-serif;
+      transition: background-color 0.4s ease, color 0.4s ease;
+    }
+
+    h2, h4 {
+      font-family: 'Poppins', sans-serif;
+      color: var(--text-color);
+      transition: color 0.4s ease;
+    }
+
+    p, small, .text-muted {
+      color: var(--secondary-text) !important;
+      transition: color 0.4s ease;
+    }
+
+    header {
+      background-color: var(--card-color);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 15px 40px;
+      border-bottom: 1px solid rgba(0,0,0,0.05);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      transition: background-color 0.4s ease;
+    }
+
+    header h1 {
+      font-family: 'Poppins', sans-serif;
+      font-size: 1.5rem;
+      font-weight: 600;
+      color: var(--primary-color);
+      margin: 0;
+      transition: color 0.4s ease;
+    }
+
+    .theme-toggle {
+      background: none;
+      border: none;
+      color: var(--text-color);
+      font-size: 1.4rem;
+      cursor: pointer;
+      transition: transform 0.2s ease, color 0.3s ease;
+    }
+
+    .theme-toggle:hover {
+      transform: scale(1.1);
+    }
+
+    .container {
+      max-width: 850px;
+      margin-top: 60px;
+    }
+
+    .card {
+      background-color: var(--card-color);
+      border-radius: 15px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+      padding: 30px;
+      transition: background-color 0.4s ease;
+    }
+
+    .btn-custom {
+      border-radius: 10px;
+      font-weight: 500;
+      transition: all 0.3s ease;
+    }
+
+    .btn-custom:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+    }
+
+    .btn-outline-primary {
+      border: 1.5px solid var(--primary-color);
+      color: var(--primary-color);
+      background: transparent;
+    }
+
+    .btn-outline-primary:hover {
+      background-color: var(--primary-color);
+      color: white;
+    }
+
+    img {
+      border-radius: 12px;
+      max-width: 100%;
+      margin-top: 15px;
+      background-color: #000;
+      border: 1px solid var(--secondary-text);
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>EmotionAI</h1>
+    <button id="theme-toggle-btn" class="theme-toggle">🌙</button>
+  </header>
+
+  <div class="container text-center">
+    <div class="card p-4">
+      <h2 class="mb-3">Prédiction des émotions depuis la vidéo</h2>
+      <p class="text-muted mb-4">Résultat de l'analyse image par image :</p>
+
+      <div>
+        <img src="{{ url_for('video_file_feed', filename=filename) }}" class="img-fluid" alt="Flux vidéo analysé">
+      </div>
+
+      <div class="mt-4">
+        <a href="{{ url_for('index') }}" class="btn btn-outline-primary btn-custom">⬅ Retour à l'accueil</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const themeToggle = document.getElementById('theme-toggle-btn');
+    const body = document.body;
+
+    if (localStorage.getItem('theme') === 'dark') {
+      body.classList.add('dark-mode');
+      themeToggle.textContent = '☀️';
+    }
+
+    themeToggle.addEventListener('click', () => {
+      body.classList.toggle('dark-mode');
+      if (body.classList.contains('dark-mode')) {
+        themeToggle.textContent = '☀️';
+        localStorage.setItem('theme', 'dark');
+      } else {
+        themeToggle.textContent = '🌙';
+        localStorage.setItem('theme', 'light');
+      }
+    });
+  </script>
+</body>
+</html>
